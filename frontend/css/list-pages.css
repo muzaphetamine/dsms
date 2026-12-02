@@ -60,8 +60,7 @@
 }
 
 .card {
-    color: #e4e4e4;
-    background: rgba(65, 64, 64, 0.32);
+    background: rgba(65, 64, 64, 0.256);
     border-radius: 16px;
     padding: 14px;
     display: flex;
@@ -107,7 +106,7 @@
 }
 
 .card-actions button:hover {
-    background: rgb(90, 90, 90);
+    background: rgba(90, 90, 90, 0.272);
 }
 
 .empty {

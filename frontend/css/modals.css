@@ -14,13 +14,16 @@
 }
 
 .modal {
-    background: rgb(65, 64, 64);
+    background: #13151B;
+    border: 1px solid #22252F;
     border-radius: 16px;
     padding: 24px;
     width: 100%;
     max-width: 520px;
     max-height: 90vh;
     overflow-y: auto;
+    scrollbar-width: thin;
+    scrollbar-color: #22252F transparent;
 }
 
 .modal h2 {
