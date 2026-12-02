@@ -10,6 +10,7 @@
     text-align: center;
     font-size: 13px;
     margin-bottom: 6px;
+    color: #f3f4f6de;
 }
 
 .mini-grid {
@@ -39,6 +40,6 @@
 }
 
 .mini-day.today {
-    background: #0f91ee79;
+    background: #0f91ee5c;
     font-weight: 600;
 }
