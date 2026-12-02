@@ -60,7 +60,8 @@
 }
 
 .card {
-    background: rgb(65, 64, 64);
+    color: #e4e4e4;
+    background: rgba(65, 64, 64, 0.32);
     border-radius: 16px;
     padding: 14px;
     display: flex;
