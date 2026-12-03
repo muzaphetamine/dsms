@@ -3,6 +3,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const { handleApi } = require("./api");
 const { sendJson } = require("./http");
+const { serveUpload } = require("./uploads");
 
 const PORT = 3000;
 const FRONTEND_DIR = path.resolve(__dirname, "..", "frontend");
@@ -32,6 +33,12 @@ const server = http.createServer((req, res) => {
         return handleApi(req, res, pathname);
     }
 
+    // uploaded documents and photos: use the raw (still-encoded) path
+    const rawPath = new URL(req.url, "http://localhost").pathname;
+    if (rawPath.startsWith("/uploads/")) {
+        return serveUpload(req, res, rawPath);
+    }
+    
     if (pathname === "/") {
         res.writeHead(302, { Location: "/home.html" });
         return res.end();

@@ -17,17 +17,14 @@
         return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
     }
 
-    function readFile(file) {
-        return new Promise((resolve, reject) => {
-            const r = new FileReader();
-            r.onload = () => resolve(r.result);
-            r.onerror = () => reject(new Error("Could not read the file."));
-            r.readAsDataURL(file);
-        });
-    }
+    const MAX_BYTES = 5 * 1024 * 1024;
 
-    function extOf(file) {
-        return file.name.includes(".") ? file.name.split(".").pop().toLowerCase() : "file";
+    function checkFile(file, what, allowPdf) {
+        const okType = allowPdf ? /\.(jpe?g|png|pdf)$/i : /\.(jpe?g|png)$/i;
+        if (!okType.test(file.name)) {
+            throw new Error(`${what}: only ${allowPdf ? "JPG, PNG or PDF" : "JPG or PNG"} files are allowed.`);
+        }
+        if (file.size > MAX_BYTES) throw new Error(`${what}: file is larger than 5 MB.`);
     }
 
     function field(label, inner) {
@@ -48,13 +45,13 @@
     function docRow() {
         return `<div class="doc-input-row">
             <input type="text" name="docName" list="doc-names" placeholder="Document name">
-            <input type="file" name="docFile" accept="image/*,.pdf">
+            <input type="file" name="docFile" accept=".jpg,.jpeg,.png,.pdf">
         </div>`;
     }
 
     function docsSection(existing, suggestions) {
         const have = existing && existing.length
-            ? `<div class="existing-docs">Already uploaded: ${existing.map(d => esc(d.name)).join(", ")}</div>`
+            ? `<div class="existing-docs">Already uploaded: ${existing.map(d => esc(d.name)).join(", ")}. Uploading the same name replaces that file.</div>`
             : "";
         return `<fieldset>
             <legend>Documents (optional)</legend>
@@ -65,16 +62,21 @@
         </fieldset>`;
     }
 
-    async function collectDocs(form) {
-        const docs = [];
-        for (const row of form.querySelectorAll(".doc-input-row")) {
-            const name = row.querySelector("[name=docName]").value.trim();
-            const file = row.querySelector("[name=docFile]").files[0];
-            if (!name && !file) continue;
-            if (!name || !file) throw new Error("Each document needs both a name and a file.");
-            docs.push({ name, file: await readFile(file), ext: extOf(file) });
-        }
-        return docs;
+    function collectDocs(form) {
+    const docs = [];
+    const seen = new Set();
+    for (const row of form.querySelectorAll(".doc-input-row")) {
+        const name = row.querySelector("[name=docName]").value.trim();
+        const file = row.querySelector("[name=docFile]").files[0];
+        if (!name && !file) continue;
+        if (!name || !file) throw new Error("Each document needs both a name and a file.");
+        const key = name.toLowerCase();
+        if (seen.has(key)) throw new Error(`You used the document name "${name}" twice.`);
+        seen.add(key);
+        checkFile(file, name, true);
+        docs.push({ name, file });
+    }
+    return docs;
     }
 
     /* ---------- generic modal ---------- */
@@ -138,7 +140,7 @@
         openModal(v ? "Edit vehicle" : "Add vehicle", `
             ${field("Vehicle name", `<input type="text" name="fullName" value="${esc(v?.name)}" placeholder="e.g. Hyundai Creta">`)}
             ${field("Registration number", `<input type="text" name="regNo" value="${esc(v?.regNo)}" placeholder="KA 01 AB 1234">`)}
-            ${field("Photo (optional)", `<input type="file" name="photo" accept="image/*">`)}
+            ${field("Photo (optional)", `<input type="file" name="photo" accept=".jpg,.jpeg,.png">`)}
             ${docsSection(v?.documents, ["RC", "Insurance", "PUC"])}
         `, async form => {
             const f = form.elements;
@@ -151,12 +153,12 @@
                 throw new Error("A vehicle with this registration number already exists.");
             }
 
-            const photoFile = f.photo.files[0];
-            const photo = photoFile ? await readFile(photoFile) : (v?.photo || "");
-            const docs = await collectDocs(form);
+            const photoFile = f.photo.files[0] || null;
+            if (photoFile) checkFile(photoFile, "Photo", false);
+            const docs = collectDocs(form);
 
-            if (v) updateVehicle(v.id, { name, regNo, photo, documents: [...v.documents, ...docs] });
-            else addVehicle({ name, regNo, photo, documents: docs });
+            if (v) await updateVehicle(v.id, { name, regNo, photoFile, docs });
+            else await addVehicle({ name, regNo, photoFile, docs });
         });
     };
 
@@ -178,7 +180,7 @@
         openModal(ins ? "Edit instructor" : "Add instructor", `
             ${field("Instructor name", `<input type="text" name="fullName" value="${esc(ins?.name)}">`)}
             ${field("Registration / ID number", `<input type="text" name="idNo" value="${esc(ins?.idNo)}" placeholder="e.g. INS-004">`)}
-            ${field("Photo (optional)", `<input type="file" name="photo" accept="image/*">`)}
+            ${field("Photo (optional)", `<input type="file" name="photo" accept=".jpg,.jpeg,.png">`)}
             <fieldset>
                 <legend>Vehicles used</legend>
                 <div class="check-list">${checks}</div>
@@ -196,12 +198,12 @@
             }
 
             const vehicleIds = [...form.querySelectorAll("input[name=vehicleIds]:checked")].map(c => Number(c.value));
-            const photoFile = f.photo.files[0];
-            const photo = photoFile ? await readFile(photoFile) : (ins?.photo || "");
-            const docs = await collectDocs(form);
+            const photoFile = f.photo.files[0] || null;
+            if (photoFile) checkFile(photoFile, "Photo", false);
+            const docs = collectDocs(form);
 
-            if (ins) updateInstructor(ins.id, { name, idNo, photo, vehicleIds, documents: [...ins.documents, ...docs] });
-            else addInstructor({ name, idNo, photo, vehicleIds, documents: docs });
+            if (ins) await updateInstructor(ins.id, { name, idNo, vehicleIds, photoFile, docs });
+            else await addInstructor({ name, idNo, vehicleIds, photoFile, docs });
         });
     };
 
@@ -294,11 +296,11 @@
                 throw new Error(`${clash.name} already has ${slot} with the same ${what}.`);
             }
 
-            const docs = await collectDocs(form);
+            const docs = collectDocs(form);
             const data = { name, dob, gender, licenseNo, instructorId, vehicleId, slot, enrolledOn, totalSessions, totalFee, paidFee };
 
-            if (s) updateStudent(s.id, { ...data, documents: [...s.documents, ...docs] });
-            else addStudent({ ...data, documents: docs });
+            if (s) await updateStudent(s.id, { ...data, docs });
+            else await addStudent({ ...data, docs });
         });
     };
 

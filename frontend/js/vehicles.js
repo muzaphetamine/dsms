@@ -76,5 +76,5 @@ document.getElementById("add-vehicle-btn").addEventListener("click", () => {
     openVehicleForm();
 });
 
-render();
+dataReady.then(render);
 function refreshPage() { render(); }

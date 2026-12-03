@@ -169,7 +169,7 @@ function renderDetail(id) {
                         <option value="Aadhaar"><option value="PAN">
                         <option value="Passport photo"><option value="Address proof">
                     </datalist>
-                    <input type="file" id="doc-file" accept="image/*,.pdf">
+                    <input type="file" id="doc-file" accept=".jpg,.jpeg,.png,.pdf">
                     <button class="small-btn" id="upload-btn">Upload</button>
                 </div>
             </div>
@@ -177,34 +177,54 @@ function renderDetail(id) {
 
     document.getElementById("back-btn").addEventListener("click", closeDetail);
 
-    document.getElementById("upload-btn").addEventListener("click", () => {
-    const name = document.getElementById("doc-name").value.trim();
-    const file = document.getElementById("doc-file").files[0];
-    if (!name || !file) {
-        alert("Enter a document name and choose a file.");
-        return;
-    }
-    const ext = file.name.includes(".") ? file.name.split(".").pop().toLowerCase() : "file";
-    const reader = new FileReader();
-    reader.onload = () => {
-        addStudentDocument(id, { name, file: reader.result, ext });
-        renderDetail(id);
-    };
-    reader.readAsDataURL(file);
+    document.getElementById("upload-btn").addEventListener("click", async () => {
+        const name = document.getElementById("doc-name").value.trim();
+        const file = document.getElementById("doc-file").files[0];
+        if (!name || !file) {
+            alert("Enter a document name and choose a file.");
+            return;
+        }
+        if (!/\.(jpe?g|png|pdf)$/i.test(file.name)) {
+            alert("Only JPG, PNG or PDF files are allowed.");
+            return;
+        }
+        if (file.size > 5 * 1024 * 1024) {
+            alert("File is larger than 5 MB.");
+            return;
+        }
+        try {
+            await addStudentDocument(id, name, file);
+            renderDetail(id);
+        } catch (err) {
+            alert(err.message);
+        }
 });
 }
 
+let detailId = null;
+
 function openDetail(id) {
+    detailId = id;
     renderDetail(id);
     listView.hidden = true;
     detailView.hidden = false;
 }
 
 function closeDetail() {
+    detailId = null;
     detailView.hidden = true;
     listView.hidden = false;
     renderList();
 }
 
-renderList();
-function refreshPage() { renderList(); }
+dataReady.then(renderList);
+
+function refreshPage() {
+    if (detailId !== null && getStudent(detailId)) {
+        renderDetail(detailId);
+    } else if (detailId !== null) {
+        closeDetail(); // the student no longer exists
+    } else {
+        renderList();
+    }
+}

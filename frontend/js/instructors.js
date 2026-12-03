@@ -72,7 +72,7 @@ grid.addEventListener("click", e => {
     } else if (btn.dataset.action === "purge") {
         if (confirm("Delete permanently? This cannot be undone.")) removeInstructor(id);
     } else if (btn.dataset.action === "edit") {
-        openInstructorForm();
+        openInstructorForm(id);
     }
     render();
 });
@@ -81,5 +81,5 @@ document.getElementById("add-instructor-btn").addEventListener("click", () => {
     openInstructorForm();
 });
 
-render();
+dataReady.then(render);
 function refreshPage() { render(); }
