@@ -3,7 +3,8 @@ const { HttpError, sendJson } = require("./http");
 const routes = {
     vehicles: require("./routes/vehicles"),
     instructors: require("./routes/instructors"),
-    students: require("./routes/students")
+    students: require("./routes/students"),
+    uploads: require("./uploads").route
 };
 
 async function handleApi(req, res, pathname) {

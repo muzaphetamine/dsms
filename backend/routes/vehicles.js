@@ -1,5 +1,7 @@
 const { db , transaction} = require("../db");
 const { HttpError, sendJson, readJson } = require("../http");
+const { collectFiles, deleteFiles } = require("../uploads");
+
 
 function normaliseReg(text) {
     const compact = text.toUpperCase().replace(/[\s-]/g, "");
@@ -30,6 +32,7 @@ function parseVehicle(body) {
     const photo = typeof body.photo === "string" ? body.photo : null; // null = keep existing
     return { name, regNo, photo };
 }
+
 
 function guard(fn) {
     try {
@@ -85,15 +88,17 @@ module.exports = async function vehicles(req, res, parts) {
             return sendJson(res, 200, toVehicle(updated));
         }
 
+        const files = collectFiles("vehicle", id, row.photo);
         if (req.method === "DELETE") {
-    guard(() =>
-        transaction(() => {
-            db.prepare("DELETE FROM documents WHERE owner_type = 'vehicle' AND owner_id = ?").run(id);
-            db.prepare("DELETE FROM vehicles WHERE id = ?").run(id);
-        })
-    );
-    return sendJson(res, 200, { ok: true });
-}
+            guard(() =>
+                transaction(() => {
+                    db.prepare("DELETE FROM documents WHERE owner_type = 'vehicle' AND owner_id = ?").run(id);
+                    db.prepare("DELETE FROM vehicles WHERE id = ?").run(id);
+                })
+            );
+            deleteFiles(files);
+            return sendJson(res, 200, { ok: true });
+        }
         throw new HttpError(405, "Method not allowed.");
     }
 

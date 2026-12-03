@@ -1,5 +1,7 @@
 const { db, transaction } = require("../db");
 const { HttpError, sendJson, readJson } = require("../http");
+const { collectFiles, deleteFiles } = require("../uploads");
+
 
 const docsFor = db.prepare(
     "SELECT name, file, ext FROM documents WHERE owner_type = 'instructor' AND owner_id = ? ORDER BY id"
@@ -119,6 +121,7 @@ module.exports = async function instructors(req, res, parts) {
             return sendJson(res, 200, toInstructor(updated));
         }
 
+        const files = collectFiles("instructor", id, row.photo);
         if (req.method === "DELETE") {
             // documents first; if students still reference the instructor the whole thing rolls back
             guard(() =>
@@ -127,6 +130,7 @@ module.exports = async function instructors(req, res, parts) {
                     db.prepare("DELETE FROM instructors WHERE id = ?").run(id);
                 })
             );
+            deleteFiles(files);
             return sendJson(res, 200, { ok: true });
         }
         throw new HttpError(405, "Method not allowed.");
