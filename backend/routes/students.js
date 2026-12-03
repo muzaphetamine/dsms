@@ -27,6 +27,20 @@ function isRealDate(text) {
     return d.getUTCFullYear() === +m[1] && d.getUTCMonth() === +m[2] - 1 && d.getUTCDate() === +m[3];
 }
 
+// one booking per working day (no Sundays), starting the day AFTER enrolment
+function scheduleBookings(studentId, slot, enrolledOn, count) {
+    const [y, m, d] = enrolledOn.split("-").map(Number);
+    const insert = db.prepare("INSERT OR IGNORE INTO bookings (studentId, date, slot) VALUES (?, ?, ?)");
+    let day = new Date(Date.UTC(y, m - 1, d));
+    let made = 0;
+    while (made < count) {
+        day = new Date(day.getTime() + 86400000);
+        if (day.getUTCDay() === 0) continue; // skip Sunday
+        insert.run(studentId, day.toISOString().slice(0, 10), slot);
+        made++;
+    }
+}
+
 // ---------- reading rows ----------
 const docsFor = db.prepare(
     "SELECT name, file, ext FROM documents WHERE owner_type = 'student' AND owner_id = ? ORDER BY id"
@@ -162,7 +176,9 @@ module.exports = async function students(req, res, parts) {
                         )
                         .run(s.name, s.dob, s.gender, s.licenseNo, s.instructorId, s.vehicleId,
                              s.slot, s.enrolledOn, s.stage, s.sessionsDone, s.totalSessions, s.totalFee, s.paidFee);
-                    return Number(result.lastInsertRowid);
+                    const studentId = Number(result.lastInsertRowid);
+                    scheduleBookings(studentId, s.slot, s.enrolledOn, s.totalSessions - s.sessionsDone);
+                    return studentId;
                 })
             );
             return sendJson(res, 201, toStudent(byId(newId)));
@@ -200,6 +216,7 @@ module.exports = async function students(req, res, parts) {
         if (req.method === "DELETE") {
             const files = collectFiles("student", id);
             transaction(() => {
+                db.prepare("DELETE FROM bookings WHERE studentId = ?").run(id);
                 db.prepare("DELETE FROM documents WHERE owner_type = 'student' AND owner_id = ?").run(id);
                 db.prepare("DELETE FROM students WHERE id = ?").run(id);
             });

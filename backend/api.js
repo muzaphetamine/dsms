@@ -4,6 +4,7 @@ const routes = {
     vehicles: require("./routes/vehicles"),
     instructors: require("./routes/instructors"),
     students: require("./routes/students"),
+    bookings: require("./routes/bookings"),
     uploads: require("./uploads").route
 };
 

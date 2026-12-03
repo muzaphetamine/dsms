@@ -8,13 +8,6 @@ const PAST_DAYS = 3;
 const FUTURE_DAYS = 7;
 const LOAD_CHUNK = 7;
 
-const sampleSessions = [
-    { dayOffset: 1, hour: 9, entries: [{ car: 'Creta', student: 'Muzafar' }, { car: 'City', student: 'Muskan' }] },
-    { dayOffset: 1, hour: 11, entries: [{ car: 'Creta', student: 'Rahul' }] },
-    { dayOffset: 1, hour: 17, entries: [{ car: 'City', student: 'Ananya' }] },
-    { dayOffset: 2, hour: 10, entries: [{ car: 'Creta', student: 'Kiran' }] },
-    { dayOffset: 2, hour: 13, entries: [{ car: 'Creta', student: 'Muzafar' }, { car: 'City', student: 'Muskan' }] },
-];
 
 const pad = (n) => String(n).padStart(2, '0');
 const dateKey = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
@@ -24,16 +17,21 @@ const addDays = (d, n) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + 
 const root = document.getElementById('calendar');
 const picker = document.getElementById('date-picker');
 const todayKey = dateKey(new Date());
-const sessions = buildSessionMap();
+let sessions = {};
 let firstDate, lastDate;
 
-function buildSessionMap() {
-    const map = {};
-    const today = new Date();
-    sampleSessions.forEach((s) => {
-        map[`${dateKey(addDays(today, s.dayOffset))}-${s.hour}`] = s.entries;
-    });
-    return map;
+async function loadBookings() {
+    try {
+        const res = await fetch('/api/bookings');
+        const list = await res.json();
+        sessions = {};
+        list.forEach((b) => {
+            const key = `${b.date}-${b.hour}`;
+            (sessions[key] = sessions[key] || []).push({ car: b.car, student: b.student });
+        });
+    } catch (err) {
+        console.error('Could not load bookings', err);
+    }
 }
 
 function dayHtml(d) {
@@ -100,4 +98,4 @@ function dateFromUrl() {
     return date.getMonth() === m - 1 ? date : null;
 }
 
-jumpToDate(dateFromUrl() || new Date());
+loadBookings().then(() => jumpToDate(dateFromUrl() || new Date()));
