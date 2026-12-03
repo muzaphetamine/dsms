@@ -28,7 +28,7 @@ function parseInstructor(body) {
     const idNo = String(body.idNo ?? "").trim().toUpperCase();
     if (!name) throw new HttpError(400, "Enter the instructor name.");
     if (!idNo) throw new HttpError(400, "Enter the instructor ID number.");
-    return { name, idNo, photo };
+    return { name, idNo };
 }
 
 // undefined = "not sent, leave the links alone"; otherwise a clean list of valid ids

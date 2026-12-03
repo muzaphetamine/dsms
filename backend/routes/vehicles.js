@@ -29,7 +29,7 @@ function parseVehicle(body) {
     const regNo = normaliseReg(String(body.regNo ?? ""));
     if (!name) throw new HttpError(400, "Enter the vehicle name.");
     if (!regNo) throw new HttpError(400, "Registration number should look like KA 01 AB 1234.");
-    return { name, regNo, photo };
+    return { name, regNo };
 }
 
 
