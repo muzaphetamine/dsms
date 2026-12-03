@@ -288,14 +288,6 @@
             if (totalFee < 0 || paidFee < 0) throw new Error("Fees cannot be negative.");
             if (paidFee > totalFee) throw new Error("Paid amount cannot be more than the total fee.");
 
-            const clash = getStudents().find(o =>
-                o.id !== s?.id && o.status === "active" && o.slot === slot &&
-                (o.instructorId === instructorId || o.vehicleId === vehicleId));
-            if (clash) {
-                const what = clash.instructorId === instructorId ? "instructor" : "vehicle";
-                throw new Error(`${clash.name} already has ${slot} with the same ${what}.`);
-            }
-
             const docs = collectDocs(form);
             const data = { name, dob, gender, licenseNo, instructorId, vehicleId, slot, enrolledOn, totalSessions, totalFee, paidFee };
 

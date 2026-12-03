@@ -27,18 +27,32 @@ function isRealDate(text) {
     return d.getUTCFullYear() === +m[1] && d.getUTCMonth() === +m[2] - 1 && d.getUTCDate() === +m[3];
 }
 
-// one booking per working day (no Sundays), starting the day AFTER enrolment
-function scheduleBookings(studentId, slot, enrolledOn, count) {
-    const [y, m, d] = enrolledOn.split("-").map(Number);
-    const insert = db.prepare("INSERT OR IGNORE INTO bookings (studentId, date, slot) VALUES (?, ?, ?)");
+// the next `count` working days (no Sundays), starting the day AFTER `afterDate`
+function classDates(afterDate, count) {
+    const [y, m, d] = afterDate.split("-").map(Number);
     let day = new Date(Date.UTC(y, m - 1, d));
-    let made = 0;
-    while (made < count) {
+    const dates = [];
+    while (dates.length < count) {
         day = new Date(day.getTime() + 86400000);
         if (day.getUTCDay() === 0) continue; // skip Sunday
-        insert.run(studentId, day.toISOString().slice(0, 10), slot);
-        made++;
+        dates.push(day.toISOString().slice(0, 10));
     }
+    return dates;
+}
+
+function scheduleBookings(studentId, slot, enrolledOn, count) {
+    const insert = db.prepare("INSERT OR IGNORE INTO bookings (studentId, date, slot) VALUES (?, ?, ?)");
+    for (const date of classDates(enrolledOn, count)) insert.run(studentId, date, slot);
+}
+
+// after an edit: keep today's and past classes, replace the future ones
+function rebuildBookings(studentId, s) {
+    const today = todayString();
+    db.prepare("DELETE FROM bookings WHERE studentId = ? AND date > ? AND status = 'scheduled'").run(studentId, today);
+    const kept = Number(db.prepare(
+        "SELECT COUNT(*) AS n FROM bookings WHERE studentId = ? AND date <= ? AND status = 'scheduled'").get(studentId, today).n);
+    const need = s.totalSessions - s.sessionsDone - kept;
+    if (need > 0) scheduleBookings(studentId, s.slot, s.enrolledOn > today ? s.enrolledOn : today, need);
 }
 
 // ---------- reading rows ----------
@@ -126,18 +140,24 @@ function requireUsable(table, label, id, keepId) {
     }
 }
 
-// One active student per slot per instructor, and per slot per vehicle.
-function requireNoClash(slot, instructorId, vehicleId, ownId) {
+// A clash = another ACTIVE student has a class on one of `dates`, in the same slot,
+// with the same instructor or the same vehicle.
+function requireNoClash(slot, instructorId, vehicleId, ownId, dates) {
+    if (!dates.length) return;
+    const marks = dates.map(() => "?").join(",");
     const clash = db
         .prepare(
-            `SELECT name, instructor_id FROM students
-             WHERE status = 'active' AND slot = ? AND id != ?
-               AND (instructor_id = ? OR vehicle_id = ?) LIMIT 1`
+            `SELECT s.name, s.instructor_id, b.date FROM bookings b
+             JOIN students s ON s.id = b.studentId
+             WHERE s.status = 'active' AND s.id != ? AND b.slot = ?
+               AND (s.instructor_id = ? OR s.vehicle_id = ?)
+               AND b.date IN (${marks})
+             ORDER BY b.date LIMIT 1`
         )
-        .get(slot, ownId, instructorId, vehicleId);
+        .get(ownId, slot, instructorId, vehicleId, ...dates);
     if (clash) {
         const what = clash.instructor_id === instructorId ? "instructor" : "vehicle";
-        throw new HttpError(409, `${clash.name} already has the ${slot} slot with the same ${what}.`);
+        throw new HttpError(409, `${clash.name} already has the ${slot} slot on ${clash.date} with the same ${what}.`);
     }
 }
 
@@ -151,6 +171,26 @@ function guard(fn) {
         throw err;
     }
 }
+
+// on every server start: give any active student with no classes their schedule
+(function backfillBookings() {
+    const today = todayString();
+    const missing = db
+        .prepare(
+            `SELECT id, slot, enrolled_on, total_sessions, sessions_done FROM students
+             WHERE status = 'active' AND id NOT IN (SELECT studentId FROM bookings)`
+        )
+        .all();
+    transaction(() => {
+        for (const st of missing) {
+            const need = st.total_sessions - st.sessions_done;
+            if (need > 0) {
+                scheduleBookings(st.id, st.slot, st.enrolled_on > today ? st.enrolled_on : today, need);
+            }
+        }
+    });
+    if (missing.length) console.log(`Backfilled classes for ${missing.length} student(s).`);
+})();
 
 module.exports = async function students(req, res, parts) {
     const [idPart, sub] = parts;
@@ -167,7 +207,8 @@ module.exports = async function students(req, res, parts) {
             requireUsable("vehicles", "vehicle", s.vehicleId, null);
             const newId = guard(() =>
                 transaction(() => {
-                    requireNoClash(s.slot, s.instructorId, s.vehicleId, 0);
+                    requireNoClash(s.slot, s.instructorId, s.vehicleId, 0,
+                    classDates(s.enrolledOn, s.totalSessions - s.sessionsDone));
                     const result = db
                         .prepare(
                             `INSERT INTO students (name, dob, gender, license_no, instructor_id, vehicle_id,
@@ -201,13 +242,35 @@ module.exports = async function students(req, res, parts) {
             requireUsable("vehicles", "vehicle", s.vehicleId, row.vehicle_id);
             guard(() =>
                 transaction(() => {
-                    if (row.status === "active") requireNoClash(s.slot, s.instructorId, s.vehicleId, id);
+                        if (row.status === "active") {
+                            const today = todayString();
+                            const scheduleChanged = s.slot !== row.slot || s.enrolledOn !== row.enrolled_on ||
+                                s.totalSessions !== row.total_sessions || s.sessionsDone !== row.sessions_done;
+                            let dates;
+                            if (scheduleChanged) {
+                                // the dates rebuildBookings is about to create
+                                const kept = Number(db.prepare(
+                                "SELECT COUNT(*) AS n FROM bookings WHERE studentId = ? AND date <= ? AND status = 'scheduled'").get(id, today).n);
+                                dates = classDates(s.enrolledOn > today ? s.enrolledOn : today,
+                                                s.totalSessions - s.sessionsDone - kept);
+                            } else {
+                                // same classes, but maybe a new instructor or vehicle
+                                dates = db.prepare("SELECT date FROM bookings WHERE studentId = ? AND date > ?")
+                                        .all(id, today).map((r) => r.date);
+                            }
+                            requireNoClash(s.slot, s.instructorId, s.vehicleId, id, dates);
+                        }
+
                     db.prepare(
                         `UPDATE students SET name = ?, dob = ?, gender = ?, license_no = ?, instructor_id = ?,
                             vehicle_id = ?, slot = ?, enrolled_on = ?, stage = ?, sessions_done = ?,
                             total_sessions = ?, total_fee = ?, paid_fee = ? WHERE id = ?`
                     ).run(s.name, s.dob, s.gender, s.licenseNo, s.instructorId, s.vehicleId, s.slot,
                           s.enrolledOn, s.stage, s.sessionsDone, s.totalSessions, s.totalFee, s.paidFee, id);
+                    if (s.slot !== row.slot || s.enrolledOn !== row.enrolled_on ||
+                        s.totalSessions !== row.total_sessions || s.sessionsDone !== row.sessions_done) {
+                        rebuildBookings(id, s);
+                    }
                 })
             );
             return sendJson(res, 200, toStudent(byId(id)));
@@ -241,8 +304,10 @@ module.exports = async function students(req, res, parts) {
                     throw new HttpError(409, `Can't restore: this student's ${label} has been removed. Restore the ${label} first or edit the student.`);
                 }
             }
-            requireNoClash(row.slot, row.instructor_id, row.vehicle_id, id);
-        }
+            const futureDates = db.prepare("SELECT date FROM bookings WHERE studentId = ? AND date > ?")
+                    .all(id, todayString()).map((r) => r.date);
+                    requireNoClash(row.slot, row.instructor_id, row.vehicle_id, id, futureDates);
+                }
         db.prepare("UPDATE students SET status = ? WHERE id = ?").run(status, id);
         return sendJson(res, 200, toStudent(byId(id)));
     }
