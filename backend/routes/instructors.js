@@ -28,7 +28,6 @@ function parseInstructor(body) {
     const idNo = String(body.idNo ?? "").trim().toUpperCase();
     if (!name) throw new HttpError(400, "Enter the instructor name.");
     if (!idNo) throw new HttpError(400, "Enter the instructor ID number.");
-    const photo = typeof body.photo === "string" ? body.photo : null; // null = keep existing
     return { name, idNo, photo };
 }
 

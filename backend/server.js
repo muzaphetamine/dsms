@@ -53,7 +53,7 @@ const server = http.createServer((req, res) => {
     fs.readFile(filePath, (err, content) => {
         if (err) return sendJson(res, 404, { error: "Not found" });
         const type = MIME[path.extname(filePath).toLowerCase()] || "application/octet-stream";
-        res.writeHead(200, { "Content-Type": type });
+        res.writeHead(200, { "Content-Type": type, "Cache-Control": "no-cache" });
         res.end(content);
     });
 });
