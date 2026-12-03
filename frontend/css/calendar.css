@@ -4,7 +4,7 @@
     overflow-y: auto;
     overflow-anchor: none;
     scrollbar-width: none;
-    background-color: rgb(97, 25, 3);
+    background-color: #0D0E12;
 }
 
 .calendar::-webkit-scrollbar {
@@ -16,6 +16,7 @@
 }
 
 .day-title {
+    color: #f3f4f6da;
     position: sticky;
     top: 0;
     z-index: 1;
@@ -38,6 +39,7 @@
     width: 60px;
     padding-top: 8px;
     font-size: 12px;
+    color: #6B7280;
 }
 
 .slot-body {

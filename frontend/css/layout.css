@@ -6,7 +6,7 @@
 
 body {
     height: 100vh;
-    font-family: monospace;
+    font-family: system-ui, -apple-system, sans-serif;
     background-color: #1f1f1f;
 }
 
@@ -26,7 +26,7 @@ a {
 }
 
 a:hover {
-    background-color: rgb(53, 52, 52);
+    background-color: rgba(44, 51, 72, 0.313);
     font-size: 27px;
     box-shadow: -2px 2px rgba(0, 0, 0, 0.61);
 }
@@ -43,17 +43,25 @@ a:hover {
 
 .sidebar {
     grid-area: sidebar;
-    background-color: rgb(65, 64, 64);
+    background-color: #13151B;
+    border-right: 1px solid #22252F;
+    color: #8E929F;
+}
+.active{
+    background-color: #1E212B;
+    color: #FFFFFF;
+    border-radius: 8px;
 }
 
 .navbar {
     grid-area: navbar;
-    background-color: rgb(65, 64, 64);
+    background-color: #13151B;
     display: flex;
     justify-content: end;
     align-items: center;
     gap: 10px;
     padding-right: 20px;
+    border-bottom: 1px solid #22252F;
 }
 
 .calendar {
@@ -62,7 +70,8 @@ a:hover {
 
 .right-panel {
     grid-area: right-panel;
-    background-color: rgb(24, 11, 58);
+    background-color: #13151B;
+    border-left: 1px solid #22252F;
 }
 
 #bell-btn {
@@ -98,9 +107,9 @@ a:hover {
 }
 
 #date-picker {
-    background: none;
-    color: white;
-    border: 1px solid gray;
+    background: #1A1D24;
+    color: #E5E7EB;
+    border: 1px solid #2A2E39;
     border-radius: 8px;
     padding: 6px 10px;
 
@@ -116,8 +125,8 @@ a:hover {
 }
 
 .sidebar a.active {
-    background-color: rgb(53, 52, 52);
-    border-left: 4px solid #6ec1f7; /* swap in the exact blue from .add-btn in add-menu.css */
+    background-color: rgba(44, 51, 72, 0.694);
+    border-left: 4px solid #6ec1f7; 
 }
 
 .main-area {

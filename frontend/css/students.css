@@ -8,12 +8,14 @@
 .student-table th {
     text-align: left;
     padding: 8px 12px;
-    color: gray;
+    color: grey;
     font-weight: normal;
+    font-size: 14px;
 }
 
 .student-table td {
-    background: rgb(65, 64, 64);
+    background: transparent;
+    border-bottom: 1px solid rgba(90, 90, 90, 0.769);
     padding: 10px 12px;
 }
 
@@ -21,7 +23,7 @@
 .student-table td:last-child { border-radius: 0 10px 10px 0; }
 
 .student-table tr.row { cursor: pointer; }
-.student-table tr.row:hover td { background: rgb(85, 84, 84); }
+.student-table tr.row:hover td { background: rgba(85, 84, 84, 0.244); }
 
 .avatar {
     width: 36px;
@@ -52,7 +54,7 @@
 
 .row-actions button:hover,
 .small-btn:hover {
-    background: rgb(90, 90, 90);
+    background: rgba(90, 90, 90, 0.416);
 }
 
 /* detail view */
